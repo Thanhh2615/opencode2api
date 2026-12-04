@@ -209,7 +209,7 @@ async function loadAvailability() {
           }),
           el("td", {
             text: item.auto_effort?.effort
-              ? `${item.auto_effort.effort}（${date(item.effort_checked_at)}）`
+              ? `${item.auto_effort.effort} (${date(item.effort_checked_at)})`
               : t("未验证", "availability.unverified"),
           }),
           el("td", { class: "mono", text: date(item.checked_at) }),

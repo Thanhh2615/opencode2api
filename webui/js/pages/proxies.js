@@ -179,7 +179,12 @@ function renderResult(row) {
   const nodes = visibleNodes.get(row);
   if (!nodes) return;
   const tone = row.state === "available" ? "ok" : row.state === "unavailable" ? "bad" : "warn";
-  nodes.status.replaceChildren(el("span", { class: row.state === "unchecked" ? "" : tone, text: stateLabel(row.state) }));
+  nodes.status.replaceChildren(
+    el("span", {
+      class: row.state === "unchecked" ? "status-pill neutral" : `status-pill ${tone}`,
+      text: stateLabel(row.state),
+    }),
+  );
   if (row.result) {
     nodes.status.append(el("div", { class: "proxy-reason", text: reasonLabel(row.result.reason) }));
   }

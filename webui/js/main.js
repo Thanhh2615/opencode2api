@@ -19,7 +19,6 @@ import account from "./pages/account.js";
 const PAGES = [overview, diagnostics, access, apiKeys, quotas, rotation, configPage, account];
 const byId = new Map(PAGES.map((page) => [page.id, page]));
 
-// Hrefs from the previous 13-page layout keep working.
 const HASH_ALIASES = {
   guide: "overview",
   usage: "overview",
@@ -35,6 +34,41 @@ function renderPageHeader(page) {
   if (!page) return;
   $("#page-title").textContent = i18n.t(page.title, `page.${page.id}.title`);
   $("#page-sub").textContent = i18n.t(page.sub, `page.${page.id}.sub`);
+}
+
+function renderSidebarStatus(monitor) {
+  const statusEl = $("#gateway-status");
+  const proxyEl = $("#sidebar-proxy-stat");
+  if (!monitor) {
+    if (statusEl) {
+      statusEl.className = "status warn";
+      statusEl.textContent = i18n.t("Connecting", "sidebar.status.connecting");
+    }
+    if (proxyEl) proxyEl.textContent = "";
+    return;
+  }
+  const version = String(monitor.version || "");
+  if (version) {
+    $("#version").textContent = version.startsWith("v") || version === "dev" ? version : `v${version}`;
+  }
+  if (statusEl) {
+    statusEl.className = "status ok";
+    statusEl.textContent = i18n.t("Gateway live", "sidebar.status.online");
+  }
+  if (proxyEl) {
+    const proxies = monitor.resources?.proxies || [];
+    if (proxies.length > 0) {
+      const healthy = proxies.filter((item) => item.healthy).length;
+      proxyEl.textContent = i18n.t(
+        "{0}/{1} proxies healthy",
+        "sidebar.proxiesHealthy",
+        healthy,
+        proxies.length,
+      );
+    } else {
+      proxyEl.textContent = i18n.t("Direct egress", "sidebar.noProxies");
+    }
+  }
 }
 
 function openPage(id) {
@@ -63,6 +97,7 @@ function showLogin() {
   clearInterval(monitorTimer);
   monitorTimer = null;
   logstream.disconnect();
+  renderSidebarStatus(null);
   for (const page of PAGES) page.reset?.();
 }
 
@@ -90,10 +125,7 @@ async function boot() {
 
 setUnauthorizedHandler(showLogin);
 
-store.on("monitor", (data) => {
-  const version = String(data.version || "");
-  $("#version").textContent = version.startsWith("v") || version === "dev" ? version : `v${version}`;
-});
+store.on("monitor", renderSidebarStatus);
 
 for (const page of PAGES) page.init?.();
 initTheme();
@@ -105,7 +137,7 @@ $$(".nav-item").forEach((button) => {
 $("#refresh-now").addEventListener("click", async () => {
   await Promise.all([refreshMonitor(), loadConfig(), loadDebugModels()]);
   await current?.refresh?.();
-  toast(i18n.t("状态已刷新", "toast.refreshed"));
+  toast(i18n.t("Status refreshed", "toast.refreshed"));
 });
 
 $("#logout").addEventListener("click", async () => {
@@ -133,6 +165,7 @@ $("#login-form").addEventListener("submit", async (event) => {
 
 i18n.onChange(() => {
   renderPageHeader(current);
+  renderSidebarStatus(store.get("monitor"));
   logstream.syncPauseButton();
   logstream.render();
 });

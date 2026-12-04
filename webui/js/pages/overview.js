@@ -1,4 +1,4 @@
-// Page: 概览 — readiness checklist, metrics, resources and token usage.
+// Page: Overview — readiness checklist, metrics, resources and token usage.
 import * as store from "../store.js";
 import { $, bindTabs, el, emptyRow, formatNumber, timeOnly } from "../ui.js";
 import { t, onChange } from "../i18n.js";
@@ -11,30 +11,30 @@ function renderChecklist() {
   const models = resources.models || {};
   const modelDescription = models.stale
     ? t(
-        `目录来自${models.cache_source || "磁盘"}快取，等待后台刷新。`,
+        `Catalog loaded from ${models.cache_source || "disk"} cache, awaiting background refresh.`,
         "guide.models.cached",
-        models.cache_source || "磁盘",
+        models.cache_source || t("disk", "common.disk"),
       )
-    : t("上游目录已完成首次刷新且有可暴露模型。", "guide.models.ready");
+    : t("Upstream catalog refreshed with routable models.", "guide.models.ready");
   const checks = [
     [
-      t("配置本地 Key", "guide.step.serverkey"),
-      t("客户端使用 Server Key 访问 Gateway。", "guide.step.serverkey.desc"),
+      t("Configure a Server Key", "guide.step.serverkey"),
+      t("Clients use a Server Key to authenticate with this Gateway.", "guide.step.serverkey.desc"),
       (config.server_keys || []).length > 0,
     ],
     [
-      t("选择上游通道", "guide.step.upstream"),
-      t("至少有 Zen / Go Key，或启用匿名通道。", "guide.step.upstream.desc"),
+      t("Configure an upstream lane", "guide.step.upstream"),
+      t("Add at least one Zen / Go Key or enable anonymous free-tier access.", "guide.step.upstream.desc"),
       (config.zen_keys || []).length + (config.go_keys || []).length > 0 || config.anonymous,
     ],
     [
-      t("检查 Proxy", "guide.step.proxy"),
-      t("至少一个代理节点健康，或 WARP 正在承载免费流量。", "guide.step.proxy.desc"),
+      t("Verify proxy egress", "guide.step.proxy"),
+      t("At least one proxy node is healthy, or WARP is active for free traffic.", "guide.step.proxy.desc"),
       (resources.warp?.active || 0) > 0 ||
         (resources.proxies || []).some((proxy) => proxy.healthy),
     ],
     [
-      t("等待模型目录", "guide.step.models"),
+      t("Model catalog ready", "guide.step.models"),
       modelDescription,
       models.exposed > 0 && !!models.updated_at,
     ],
@@ -51,8 +51,8 @@ function renderChecklist() {
         el("h3", { text: title }),
         el("p", { text: description }),
         el("div", {
-          class: `step-state ${done ? "ok" : "warn"}`,
-          text: done ? t("✓ 已就绪", "guide.done") : t("○ 待处理", "guide.todo"),
+          class: `status step-state ${done ? "ok" : "warn"}`,
+          text: done ? t("Ready", "guide.done") : t("Pending", "guide.todo"),
         }),
       ]),
     );
@@ -60,19 +60,38 @@ function renderChecklist() {
 }
 
 function renderResources(resources) {
+  const proxyList = resources.proxies || [];
+  const healthyCount = proxyList.filter((proxy) => proxy.healthy).length;
+  const proxyBadge = $("#proxy-health-badge");
+  if (proxyBadge) {
+    proxyBadge.textContent = t("{0}/{1} healthy", "overview.proxy.healthBadge", healthyCount, proxyList.length);
+    const tone =
+      proxyList.length === 0
+        ? "neutral"
+        : healthyCount === proxyList.length
+          ? "ok"
+          : healthyCount > 0
+            ? "warn"
+            : "bad";
+    proxyBadge.className = `status-pill ${tone}`;
+  }
+
   const proxies = $("#proxy-table");
   proxies.replaceChildren();
-  (resources.proxies || []).forEach((proxy) => {
+  proxyList.forEach((proxy) => {
     proxies.append(
       el("tr", {}, [
-        el("td", { text: proxy.address }),
+        el("td", { class: "mono", text: proxy.address }),
+        el("td", {}, [
+          el("span", {
+            class: `status ${proxy.healthy ? "ok" : "bad"}`,
+            text: proxy.healthy ? t("Healthy", "state.healthy") : t("Unavailable", "state.unavailable"),
+          }),
+        ]),
         el("td", {
-          class: `status ${proxy.healthy ? "ok" : "bad"}`,
-          text: proxy.healthy ? t("正常", "state.healthy") : t("不可用", "state.unavailable"),
-        }),
-        el("td", {
+          class: "mono",
           text: `Z ${proxy.zen_keys} · G ${proxy.go_keys} · A ${
-            proxy.anonymous ? t("开", "common.on") : t("关", "common.off")
+            proxy.anonymous ? t("On", "common.on") : t("Off", "common.off")
           }`,
         }),
       ]),
@@ -80,65 +99,91 @@ function renderResources(resources) {
   });
   const warp = resources.warp;
   if (warp?.enabled) {
-    // WARP is not a proxy: show it beside them so the egress that carries
-    // free-model traffic is visible without pretending it is a bound node.
     proxies.append(
       el("tr", {}, [
-        el("td", { text: `WARP · ${warp.stack}` }),
+        el("td", { class: "mono", text: `WARP · ${warp.stack}` }),
+        el("td", {}, [
+          el("span", {
+            class: `status ${warp.active > 0 ? "ok" : "bad"}`,
+            text: warp.active > 0 ? t("Healthy", "state.healthy") : t("Unavailable", "state.unavailable"),
+          }),
+        ]),
         el("td", {
-          class: `status ${warp.active > 0 ? "ok" : "bad"}`,
-          text: warp.active > 0 ? t("正常", "state.healthy") : t("不可用", "state.unavailable"),
-        }),
-        el("td", {
+          class: "mono",
           text: `${warp.active}/${warp.size} · ${(warp.egress || []).join(", ") || "-"}`,
         }),
       ]),
     );
   }
   if (!proxies.children.length) emptyRow(proxies, 3);
+
+  const keyList = resources.keys || [];
+  const activeKeyCount = keyList.filter((k) => !k.cooldown_until).length + (resources.anonymous ? 1 : 0);
+  const keyBadge = $("#key-count-badge");
+  if (keyBadge) {
+    keyBadge.textContent = t("{0} active", "overview.keys.countBadge", activeKeyCount);
+    keyBadge.className = `status-pill ${activeKeyCount > 0 ? "ok" : "warn"}`;
+  }
+
   const keys = $("#key-table");
   keys.replaceChildren();
   if (resources.anonymous) {
     keys.append(
       el("tr", {}, [
-        el("td", { text: "anonymous" }),
+        el("td", { class: "mono", text: "anonymous" }),
         el("td", { text: "zen" }),
-        el("td", { class: "status ok", text: t("已启用", "state.enabled") }),
+        el("td", {}, [el("span", { class: "status ok", text: t("Enabled", "state.enabled") })]),
       ]),
     );
   }
-  (resources.keys || []).forEach((key) => {
+  keyList.forEach((key) => {
     keys.append(
       el("tr", {}, [
-        el("td", { text: key.id }),
+        el("td", { class: "mono", text: key.id }),
         el("td", { text: key.tier }),
-        el("td", {
-          class: `status ${key.cooldown_until ? "warn" : "ok"}`,
-          text: key.cooldown_until ? t("冷却中", "state.cooling") : t("可用", "state.available"),
-        }),
+        el("td", {}, [
+          el("span", {
+            class: `status ${key.cooldown_until ? "warn" : "ok"}`,
+            text: key.cooldown_until ? t("Cooling down", "state.cooling") : t("Ready", "state.available"),
+          }),
+        ]),
       ]),
     );
   });
   if (!keys.children.length) emptyRow(keys, 3);
 }
 
+function statusCodeTone(code) {
+  const text = String(code);
+  if (text.startsWith("2") || text.startsWith("3")) return "ok";
+  if (text.startsWith("4")) return "warn";
+  if (text.startsWith("5")) return "bad";
+  return "";
+}
+
 function renderBreakdowns(metrics) {
   const host = $("#breakdowns");
   host.replaceChildren();
   [
-    [t("端点", "breakdown.endpoint"), metrics.endpoints],
-    [t("状态码", "breakdown.status"), metrics.statuses],
-    [t("模型", "breakdown.model"), metrics.models],
-    ["Tier", metrics.tiers],
-  ].forEach(([title, data]) => {
+    [t("Endpoint", "breakdown.endpoint"), metrics.endpoints, false],
+    [t("Status code", "breakdown.status"), metrics.statuses, true],
+    [t("Model", "breakdown.model"), metrics.models, false],
+    ["Tier", metrics.tiers, false],
+  ].forEach(([title, data, isStatus]) => {
     const body = el("tbody");
-    Object.entries(data || {})
+    const entries = Object.entries(data || {})
       .sort((a, b) => b[1] - a[1])
-      .slice(0, 10)
-      .forEach(([key, value]) => {
-        body.append(el("tr", {}, [el("td", { text: key }), el("td", { class: "num", text: value })]));
-      });
-    if (!body.children.length) emptyRow(body, 2, t("暂无请求", "breakdown.empty"));
+      .slice(0, 10);
+    entries.forEach(([key, value]) => {
+      const tone = isStatus ? statusCodeTone(key) : "";
+      body.append(
+        el("tr", {}, [
+          el("td", { class: tone ? `mono ${tone}` : "mono", text: key }),
+          el("td", { class: "num", text: formatNumber(value) }),
+        ]),
+      );
+    });
+    if (!body.children.length) emptyRow(body, 2, t("No requests yet", "breakdown.empty"));
     host.append(
       el("div", { class: "breakdown" }, [
         el("h3", { text: title }),
@@ -150,8 +195,15 @@ function renderBreakdowns(metrics) {
 
 function renderSummary(monitor) {
   const metrics = monitor.metrics;
-  $("#m-total").textContent = formatNumber(metrics.last_hour.total);
-  $("#m-rate").textContent = `${((metrics.last_hour.success_rate || 0) * 100).toFixed(1)}%`;
+  const total = metrics.last_hour.total || 0;
+  const ratePct = (metrics.last_hour.success_rate || 0) * 100;
+  $("#m-total").textContent = formatNumber(total);
+  const rateEl = $("#m-rate");
+  rateEl.textContent = `${ratePct.toFixed(1)}%`;
+  rateEl.className = "metric-value";
+  if (total > 0) {
+    rateEl.classList.add(ratePct >= 95 ? "ok" : ratePct >= 80 ? "warn" : "bad");
+  }
   $("#m-p95").textContent = `${metrics.last_hour.p95_ms || 0} ms`;
   $("#m-active").textContent = `${metrics.active_requests || 0} / ${metrics.active_streams || 0}`;
   renderResources(monitor.resources);
@@ -160,23 +212,54 @@ function renderSummary(monitor) {
 
 function renderTrend(metrics) {
   const trend = $("#usage-trend");
+  const hoverNode = $("#usage-trend-hover");
   const series = metrics?.series || [];
-  const maximum = Math.max(1, ...series.map((point) => point.total_tokens || 0));
+  const rawMax = Math.max(0, ...series.map((point) => point.total_tokens || 0));
+  const maximum = Math.max(1, rawMax);
+  const defaultHint = t("Hover a bar to inspect input, output, and total tokens", "usage.trend.hoverHint");
+  if (hoverNode) hoverNode.textContent = series.length ? defaultHint : "";
+
   trend.replaceChildren();
   series.forEach((point) => {
-    const bar = el("div", { class: "trend-bar" });
-    bar.style.height = `${Math.max(2, Math.round(((point.total_tokens || 0) / maximum) * 100))}%`;
-    bar.title = `${timeOnly(point.minute)} · input ${formatNumber(point.input_tokens)} · output ${formatNumber(point.output_tokens)} · total ${formatNumber(point.total_tokens)}`;
+    const totalTokens = point.total_tokens || 0;
+    const isPeak = rawMax > 0 && totalTokens === rawMax;
+    const detail = t(
+      "{0} · In {1} · Out {2} · Total {3}",
+      "usage.trend.point",
+      timeOnly(point.minute),
+      formatNumber(point.input_tokens),
+      formatNumber(point.output_tokens),
+      formatNumber(totalTokens),
+    );
+    const bar = el("div", {
+      class: isPeak ? "trend-bar is-peak" : "trend-bar",
+      tabindex: "0",
+      title: detail,
+      "aria-label": detail,
+    });
+    bar.style.height = `${Math.max(3, Math.round((totalTokens / maximum) * 100))}%`;
+    const showDetail = () => {
+      if (hoverNode) hoverNode.textContent = detail;
+    };
+    const clearDetail = () => {
+      if (hoverNode) hoverNode.textContent = defaultHint;
+    };
+    bar.addEventListener("mouseenter", showDetail);
+    bar.addEventListener("focus", showDetail);
+    bar.addEventListener("blur", clearDetail);
     trend.append(bar);
   });
+  trend.onmouseleave = () => {
+    if (hoverNode) hoverNode.textContent = series.length ? defaultHint : "";
+  };
   $("#usage-trend-meta").textContent = series.length
     ? t(
-        `峰值 ${formatNumber(maximum)} tokens / 分钟 · 近 ${series.length} 分钟`,
+        `Peak ${formatNumber(rawMax)} tokens/min · ${series.length} active minutes`,
         "usage.trend.peak",
-        formatNumber(maximum),
+        formatNumber(rawMax),
         series.length,
       )
-    : t("尚无趋势数据", "usage.trend.empty");
+    : t("No trend data yet", "usage.trend.empty");
 }
 
 function renderUsageModels(usage) {
@@ -195,7 +278,7 @@ function renderUsageModels(usage) {
         ]),
       );
     });
-  if (!host.children.length) emptyRow(host, 4, t("尚无 Token 用量", "usage.empty.models"));
+  if (!host.children.length) emptyRow(host, 4, t("No token usage recorded yet", "usage.empty.models"));
 }
 
 function renderTiers(usage) {
@@ -216,7 +299,8 @@ function renderTiers(usage) {
       ]),
     );
   });
-  if (!entries.length) host.append(el("div", { class: "empty", text: t("尚无 Tier 用量", "usage.empty.tiers") }));
+  if (!entries.length)
+    host.append(el("div", { class: "empty", text: t("No per-Tier token usage yet", "usage.empty.tiers") }));
 }
 
 function renderUsage(monitor) {
@@ -241,8 +325,8 @@ function render() {
 
 export default {
   id: "overview",
-  title: "概览",
-  sub: "运行指标、Token 用量与资源状态。",
+  title: "Overview",
+  sub: "Last hour traffic, proxy pool health, and token telemetry.",
   init() {
     bindTabs($("#page-overview"));
     store.on("monitor", render);

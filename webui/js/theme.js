@@ -1,6 +1,4 @@
-// Theme handling: an auto/light/dark cycle persisted per browser. The
-// theme-init script applies the stored choice before first paint; this module owns
-// the topbar toggle and keeps "auto" tracking the system preference.
+// Theme handling: auto/light/dark cycle synced across login & topbar controls.
 import { t, onChange } from "./i18n.js";
 
 const STORAGE_KEY = "opencode2api.ui.theme";
@@ -20,26 +18,29 @@ let mode = MODES.includes(stored()) ? stored() : "auto";
 const isDark = () => mode === "dark" || (mode === "auto" && media.matches);
 
 function label() {
-  if (mode === "light") return t("浅色", "theme.light");
-  if (mode === "dark") return t("深色", "theme.dark");
-  return t("跟随系统", "theme.auto");
+  if (mode === "light") return t("Light", "theme.light");
+  if (mode === "dark") return t("Dark", "theme.dark");
+  return t("System", "theme.auto");
 }
 
 function apply() {
   document.documentElement.setAttribute("data-theme", isDark() ? "dark" : "light");
-  const button = document.getElementById("theme-toggle");
-  if (button) {
-    button.textContent = label();
-    button.title = t("切换主题", "theme.toggle");
-  }
+  const text = label();
+  const title = t("Switch theme", "theme.toggle");
+  const buttons = document.querySelectorAll("[data-theme-toggle], #theme-toggle");
+  buttons.forEach((button) => {
+    button.dataset.themeMode = mode;
+    button.title = title;
+    button.setAttribute("aria-label", `${title}: ${text}`);
+    const labelNode = button.querySelector(".btn-label");
+    if (labelNode) labelNode.textContent = text;
+    else button.textContent = text;
+  });
 }
 
-// init binds the toggle and re-renders the label after language switches.
-// Cycles auto → light → dark so system-dark users keep their look until they
-// make an explicit choice.
 export function init() {
-  const button = document.getElementById("theme-toggle");
-  if (button)
+  const buttons = document.querySelectorAll("[data-theme-toggle], #theme-toggle");
+  buttons.forEach((button) => {
     button.addEventListener("click", () => {
       mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length];
       try {
@@ -47,6 +48,7 @@ export function init() {
       } catch (_) {}
       apply();
     });
+  });
   media.addEventListener("change", apply);
   onChange(apply);
   apply();
