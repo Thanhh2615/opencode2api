@@ -86,33 +86,34 @@ func officialToolNames(v1 bool) []string {
 	return v2OfficialToolOrder
 }
 
-// OfficialToolCandidates returns client tool names equivalent to an official name.
+// OfficialToolCandidates returns client tool names equivalent to an official name
+// in deterministic priority order.
 func OfficialToolCandidates(officialName string) []string {
 	switch strings.ToLower(officialName) {
 	case "bash", "shell":
-		return []string{"Bash"}
+		return []string{"Bash", "run_command"}
 	case "edit":
-		return []string{"Edit"}
+		return []string{"Edit", "edit_file", "replace_file_content"}
 	case "glob":
-		return []string{"Glob"}
+		return []string{"Glob", "find_by_name", "list_dir"}
 	case "grep":
-		return []string{"Grep"}
+		return []string{"Grep", "grep_search"}
 	case "question":
-		return []string{"AskUserQuestion"}
+		return []string{"AskUserQuestion", "ask_question"}
 	case "read":
-		return []string{"Read"}
+		return []string{"Read", "read_file", "view_file"}
 	case "skill":
 		return []string{"Skill"}
 	case "subagent", "task":
-		return []string{"Agent", "Task", "Subagent"}
+		return []string{"Agent", "Task", "Subagent", "invoke_subagent"}
 	case "todowrite":
 		return []string{"TodoWrite"}
 	case "webfetch":
-		return []string{"WebFetch"}
+		return []string{"WebFetch", "read_url_content"}
 	case "websearch":
-		return []string{"WebSearch"}
+		return []string{"WebSearch", "search_web"}
 	case "write":
-		return []string{"Write"}
+		return []string{"Write", "write_file", "write_to_file"}
 	case "patch":
 		return []string{"Patch"}
 	default:
@@ -284,8 +285,16 @@ func renameAndCompleteTools(payload map[string]any, protocol wire.Protocol, v1 b
 		if protocol == wire.Chat {
 			descriptionTarget = jsonutil.MapAt(entry, "function")
 		}
-		if description, ok := descriptionTarget["description"].(string); ok {
-			descriptionTarget["description"] = strings.ReplaceAll(description, " ", "\u00a0")
+		if descriptionTarget != nil {
+			switch protocol {
+			case wire.Chat, wire.Responses:
+				wire.NormalizeToolSchema(descriptionTarget["parameters"])
+			case wire.Anthropic:
+				wire.NormalizeToolSchema(descriptionTarget["input_schema"])
+			}
+			if description, ok := descriptionTarget["description"].(string); ok {
+				descriptionTarget["description"] = strings.ReplaceAll(description, " ", "\u00a0")
+			}
 		}
 		shaped = append(shaped, entry)
 	}
@@ -305,19 +314,16 @@ func renameAndCompleteTools(payload map[string]any, protocol wire.Protocol, v1 b
 }
 
 func bindOfficialToolAliases(renames *wire.ToolRenames, declaredNames, officialNames []string) {
+	declaredSet := make(map[string]bool, len(declaredNames))
+	for _, declared := range declaredNames {
+		if _, exists := renames.Wire(declared); exists {
+			declaredSet[declared] = true
+		}
+	}
 	for _, official := range officialNames {
-		candidates := OfficialToolCandidates(official)
-		for _, declared := range declaredNames {
-			if _, exists := renames.Wire(declared); !exists {
-				continue
-			}
-			for _, candidate := range candidates {
-				if match, _ := renames.Resolve(candidate); match == declared {
-					renames.BindOfficial(official, declared)
-					break
-				}
-			}
-			if _, exists := renames.Official(official); exists {
+		for _, candidate := range OfficialToolCandidates(official) {
+			if match, _ := renames.Resolve(candidate); declaredSet[match] {
+				renames.BindOfficial(official, match)
 				break
 			}
 		}
@@ -337,9 +343,10 @@ func sanitizeToolHistory(payload map[string]any, protocol wire.Protocol, declare
 	switch protocol {
 	case wire.Anthropic:
 		messages := jsonutil.SliceAt(payload, "messages")
-		for _, rawMessage := range messages {
+		droppedBlocks := map[[2]int]bool{}
+		for msgIndex, rawMessage := range messages {
 			message, _ := rawMessage.(map[string]any)
-			for _, rawBlock := range jsonutil.SliceAt(message, "content") {
+			for blockIndex, rawBlock := range jsonutil.SliceAt(message, "content") {
 				block, _ := rawBlock.(map[string]any)
 				if jsonutil.StringAt(block, "type") != "tool_use" {
 					continue
@@ -347,13 +354,16 @@ func sanitizeToolHistory(payload map[string]any, protocol wire.Protocol, declare
 				name := jsonutil.StringAt(block, "name")
 				if wireName, ok := historyToolWireName(name, declared, renames, laneOfficial); ok {
 					block["name"] = wireName
-				} else if id := jsonutil.StringAt(block, "id"); id != "" {
-					dropped[id] = true
+				} else {
+					droppedBlocks[[2]int{msgIndex, blockIndex}] = true
+					if id := jsonutil.StringAt(block, "id"); id != "" {
+						dropped[id] = true
+					}
 				}
 			}
 		}
 		keptMessages := make([]any, 0, len(messages))
-		for _, rawMessage := range messages {
+		for msgIndex, rawMessage := range messages {
 			message, _ := rawMessage.(map[string]any)
 			content, ok := message["content"].([]any)
 			if !ok {
@@ -361,11 +371,11 @@ func sanitizeToolHistory(payload map[string]any, protocol wire.Protocol, declare
 				continue
 			}
 			keptContent := make([]any, 0, len(content))
-			for _, rawBlock := range content {
+			for blockIndex, rawBlock := range content {
 				block, _ := rawBlock.(map[string]any)
 				switch jsonutil.StringAt(block, "type") {
 				case "tool_use":
-					if _, ok := historyToolWireName(jsonutil.StringAt(block, "name"), declared, renames, laneOfficial); !ok {
+					if droppedBlocks[[2]int{msgIndex, blockIndex}] {
 						continue
 					}
 				case "tool_result":
@@ -424,56 +434,68 @@ func sanitizeToolHistory(payload map[string]any, protocol wire.Protocol, declare
 		payload["messages"] = keptMessages
 	case wire.Responses:
 		items := jsonutil.SliceAt(payload, "input")
-		for _, rawItem := range items {
+		droppedItems := make([]bool, len(items))
+		for itemIndex, rawItem := range items {
 			item, _ := rawItem.(map[string]any)
 			switch jsonutil.StringAt(item, "type") {
 			case "function_call", "custom_tool_call":
 				name := jsonutil.StringAt(item, "name")
 				if wireName, ok := historyToolWireName(name, declared, renames, laneOfficial); ok {
 					item["name"] = wireName
-				} else if id := jsonutil.FirstString(jsonutil.StringAt(item, "call_id"), jsonutil.StringAt(item, "id")); id != "" {
-					dropped[id] = true
+				} else {
+					droppedItems[itemIndex] = true
+					if id := jsonutil.FirstString(jsonutil.StringAt(item, "call_id"), jsonutil.StringAt(item, "id")); id != "" {
+						dropped[id] = true
+					}
 				}
 			}
 		}
 		keptItems := make([]any, 0, len(items))
-		for _, rawItem := range items {
+		for itemIndex, rawItem := range items {
 			item, _ := rawItem.(map[string]any)
 			if jsonutil.StringAt(item, "type") == "function_call_output" && dropped[jsonutil.StringAt(item, "call_id")] {
 				continue
 			}
-			if kind := jsonutil.StringAt(item, "type"); kind == "function_call" || kind == "custom_tool_call" {
-				if _, ok := historyToolWireName(jsonutil.StringAt(item, "name"), declared, renames, laneOfficial); !ok {
-					continue
-				}
+			if droppedItems[itemIndex] {
+				continue
 			}
 			keptItems = append(keptItems, rawItem)
 		}
 		payload["input"] = keptItems
 	}
-	sanitizeToolChoice(payload, protocol, declared, renames, laneOfficial)
+	sanitizeToolChoice(payload, protocol, declared, renames)
 }
 
-func historyToolWireName(name string, declared map[string]string, renames *wire.ToolRenames, laneOfficial map[string]bool) (string, bool) {
+func boundToolWireName(name string, declared map[string]string, renames *wire.ToolRenames) (string, bool) {
 	if wireName, ok := declared[name]; ok {
 		return wireName, true
 	}
 	if _, ok := renames.Client(name); ok {
 		return name, true
 	}
-	if laneOfficial[name] {
-		client, ok := renames.Official(name)
-		if !ok {
-			client, _ = renames.Resolve(name)
-		}
+	if client, ok := renames.Official(name); ok {
 		if wireName, ok := declared[client]; ok {
 			return wireName, true
 		}
-		return renames.Wire(client)
+		if wireName, ok := renames.Wire(client); ok {
+			return wireName, true
+		}
 	}
 	client, _ := renames.Resolve(name)
 	if wireName, ok := declared[client]; ok {
 		return wireName, true
+	}
+	return "", false
+}
+
+func historyToolWireName(name string, declared map[string]string, renames *wire.ToolRenames, laneOfficial map[string]bool) (string, bool) {
+	if wireName, ok := boundToolWireName(name, declared, renames); ok {
+		return wireName, true
+	}
+	if laneOfficial[name] {
+		// Unbound official tools remain declared verbatim in officialToolset;
+		// preserve the call and its client error so the model never loops blindly.
+		return name, true
 	}
 	return "", false
 }
@@ -501,7 +523,7 @@ func chatMessageHasContent(message map[string]any) bool {
 	return false
 }
 
-func sanitizeToolChoice(payload map[string]any, protocol wire.Protocol, declared map[string]string, renames *wire.ToolRenames, laneOfficial map[string]bool) {
+func sanitizeToolChoice(payload map[string]any, protocol wire.Protocol, declared map[string]string, renames *wire.ToolRenames) {
 	choice, ok := payload["tool_choice"].(map[string]any)
 	if !ok {
 		return
@@ -520,7 +542,7 @@ func sanitizeToolChoice(payload map[string]any, protocol wire.Protocol, declared
 	if name == "" {
 		return
 	}
-	wireName, ok := historyToolWireName(name, declared, renames, laneOfficial)
+	wireName, ok := boundToolWireName(name, declared, renames)
 	if !ok {
 		delete(payload, "tool_choice")
 		return

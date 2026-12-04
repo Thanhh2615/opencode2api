@@ -102,8 +102,16 @@ func (r *ToolRenames) Official(official string) (string, bool) {
 	if r == nil || official == "" {
 		return "", false
 	}
-	client, ok := r.official[official]
-	return client, ok
+	if client, ok := r.official[official]; ok {
+		return client, true
+	}
+	lower := strings.ToLower(official)
+	for key, client := range r.official {
+		if strings.ToLower(key) == lower {
+			return client, true
+		}
+	}
+	return "", false
 }
 
 // Add records one client-to-wire mapping. Adding the same pair twice is a
@@ -172,7 +180,8 @@ func foldToolName(name string) string {
 	return builder.String()
 }
 
-// HasPrefix reports whether any wire name starts with prefix.
+// HasPrefix reports whether any mapped wire or official alias name starts
+// with prefix.
 func (r *ToolRenames) HasPrefix(prefix string) bool {
 	if r == nil || prefix == "" {
 		return false
@@ -182,18 +191,31 @@ func (r *ToolRenames) HasPrefix(prefix string) bool {
 			return true
 		}
 	}
+	lowerPrefix := strings.ToLower(prefix)
+	for official := range r.official {
+		if strings.HasPrefix(strings.ToLower(official), lowerPrefix) {
+			return true
+		}
+	}
 	return false
 }
 
-// HasLongerPrefix reports whether any wire name is longer than prefix and
-// starts with it. A stream fragment builder uses this to hold a partial name
-// back until the next chunk resolves it.
+// HasLongerPrefix reports whether any mapped wire or official alias name is
+// longer than prefix and starts with it. A stream fragment builder uses this
+// to hold a partial name back until the next chunk resolves it.
 func (r *ToolRenames) HasLongerPrefix(prefix string) bool {
 	if r == nil || prefix == "" {
 		return false
 	}
 	for wire := range r.toClient {
 		if len(wire) > len(prefix) && strings.HasPrefix(wire, prefix) {
+			return true
+		}
+	}
+	lowerPrefix := strings.ToLower(prefix)
+	for official := range r.official {
+		lowerOfficial := strings.ToLower(official)
+		if len(lowerOfficial) > len(lowerPrefix) && strings.HasPrefix(lowerOfficial, lowerPrefix) {
 			return true
 		}
 	}
