@@ -98,14 +98,46 @@ type anonymousNode struct {
 }
 
 // anonymousCursor walks the anonymous nodes for one request from start;
-// offset counts the positions visited so far and used marks the nodes the
-// first pass or the fallback of Next has already returned.
+// offset counts the positions visited so far, used marks the nodes the
+// first pass or the fallback of Next has already returned, and failedHosts
+// tracks static proxy hosts that already failed in this walk so distinct hosts
+// are tried before another port on the same IP.
 type anonymousCursor struct {
-	pool   *anonymousNodes
-	start  int
-	offset int
-	used   []bool
-	single bool
+	pool        *anonymousNodes
+	start       int
+	offset      int
+	used        []bool
+	failedHosts map[string]bool
+	single      bool
+}
+
+func proxyHost(raw string) string {
+	clean, isPool := config.ParseProxyEntry(raw)
+	if isPool || config.DirectNetwork(clean) != "" {
+		return ""
+	}
+	u, err := url.Parse(clean)
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(strings.TrimSpace(u.Hostname()))
+}
+
+// MarkHostFailed records the static proxy host behind node as failed for this
+// cursor walk, so subsequent Next calls prefer other hosts before falling back
+// to another port on the same host.
+func (c *anonymousCursor) MarkHostFailed(node *anonymousNode) {
+	if c == nil || node == nil || node.proxy == nil {
+		return
+	}
+	host := proxyHost(node.proxy.name)
+	if host == "" {
+		return
+	}
+	if c.failedHosts == nil {
+		c.failedHosts = make(map[string]bool)
+	}
+	c.failedHosts[host] = true
 }
 
 // anonymousPool builds one anonymous node per proxy transport, or an empty
@@ -338,6 +370,13 @@ func (c *anonymousCursor) Next() *anonymousNode {
 	isBlocked := func(node *anonymousNode) bool {
 		return node.proxy != nil && node.proxy.blockedUntil.Load() > now
 	}
+	hasFailedHost := func(node *anonymousNode) bool {
+		if len(c.failedHosts) == 0 || node.proxy == nil {
+			return false
+		}
+		host := proxyHost(node.proxy.name)
+		return host != "" && c.failedHosts[host]
+	}
 	for c.offset < n {
 		idx := (c.start + c.offset) % n
 		c.offset++
@@ -349,7 +388,7 @@ func (c *anonymousCursor) Next() *anonymousNode {
 			c.used[idx] = true
 			continue
 		}
-		if node.proxy.pool || (!c.used[idx] && node.proxy.healthy.Load() && node.cooldownUntil.Load() <= now) {
+		if node.proxy.pool || (!c.used[idx] && !hasFailedHost(node) && node.proxy.healthy.Load() && node.cooldownUntil.Load() <= now) {
 			c.used[idx] = true
 			return node
 		}
@@ -433,9 +472,8 @@ const maxAnonymousRetryAfterMultiplier = 8
 
 // MarkFailure cools node down after an error or a 401, 403, 429 or 5xx
 // response; any other response leaves it untouched, and #pool nodes are never
-// cooled. The cooldown doubles with each consecutive failure, from the
-// base cooldown up to 8x, and a longer Retry-After extends it up to that same
-// 8x ceiling.
+// cooled. Rate limits (429) start at a stronger 60s minimum floor so adjacent
+// requests do not immediately re-hit a rate-limited exit.
 func (p *anonymousNodes) MarkFailure(node *anonymousNode, resp *http.Response, err error) {
 	if node == nil || (node.proxy != nil && node.proxy.pool) {
 		return
@@ -444,10 +482,20 @@ func (p *anonymousNodes) MarkFailure(node *anonymousNode, resp *http.Response, e
 		return
 	}
 	failures := node.failures.Add(1)
-	delay := p.cooldown * time.Duration(1<<min(failures-1, 3))
+	base := p.cooldown
+	maxDelay := p.cooldown * maxAnonymousRetryAfterMultiplier
+	if resp != nil && resp.StatusCode == http.StatusTooManyRequests {
+		if rateBase := max(p.cooldown*4, 60*time.Second); rateBase > base {
+			base = rateBase
+		}
+		if rateMax := max(maxDelay, 5*time.Minute); rateMax > maxDelay {
+			maxDelay = rateMax
+		}
+	}
+	delay := min(base*time.Duration(1<<min(failures-1, 3)), maxDelay)
 	if resp != nil {
 		if retryAfter := parseRetryAfter(resp.Header.Get("Retry-After")); retryAfter > delay {
-			delay = min(retryAfter, p.cooldown*maxAnonymousRetryAfterMultiplier)
+			delay = min(retryAfter, maxDelay)
 		}
 	}
 	node.cooldownUntil.Store(time.Now().Add(delay).UnixNano())

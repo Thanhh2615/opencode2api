@@ -172,6 +172,7 @@ func schemaOrDefault(value any) any {
 	if value == nil {
 		return map[string]any{"type": "object", "properties": map[string]any{}}
 	}
+	NormalizeToolSchema(value)
 	return value
 }
 

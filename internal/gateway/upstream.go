@@ -586,7 +586,7 @@ func (g *Gateway) doAnonymousProxyUpstream(ctx context.Context, route models.Rou
 			}
 			setRequestCredential(ctx, config.TierZen, "anonymous", "anonymous", true, node.proxy)
 			started := time.Now()
-			resp, err := doInferenceAttempt(g.inferenceClient(node.proxy, baseURL, route.ID), req, time.Duration(g.cfg.Performance.FirstEventTimeoutSeconds)*time.Second, g.attemptTimeout)
+			resp, err := g.doAttemptWithIdle(g.inferenceClient(node.proxy, baseURL, route.ID), req, time.Duration(g.cfg.Performance.FirstEventTimeoutSeconds)*time.Second)
 			duration := time.Since(started)
 			lastResponse = replaceRetryResponse(lastResponse, resp)
 			if ctx.Err() != nil {
@@ -650,6 +650,7 @@ func (g *Gateway) doAnonymousProxyUpstream(ctx context.Context, route models.Rou
 			break
 		}
 		g.observeAnonymousResult(ctx, node, nodeResp, nodeErr)
+		cursor.MarkHostFailed(node)
 		if g.anonymous.Open() {
 			// This attempt tripped the breaker (or another request did):
 			// continuing the walk would keep probing a lane that is now
@@ -1026,7 +1027,7 @@ func (g *Gateway) doSelectedKeyUpstream(ctx context.Context, route models.Route,
 	if useWARP {
 		resp, egress, err = g.doWARPAttempt(ctx, req, baseURL, route.ID, time.Duration(g.cfg.Performance.FirstEventTimeoutSeconds)*time.Second)
 	} else {
-		resp, err = doInferenceAttempt(g.inferenceClient(proxy, baseURL, route.ID), req, time.Duration(g.cfg.Performance.FirstEventTimeoutSeconds)*time.Second, g.attemptTimeout)
+		resp, err = g.doAttemptWithIdle(g.inferenceClient(proxy, baseURL, route.ID), req, time.Duration(g.cfg.Performance.FirstEventTimeoutSeconds)*time.Second)
 	}
 	duration := time.Since(started)
 	recordProxy := proxy
@@ -1145,7 +1146,7 @@ func (g *Gateway) doKeyUpstream(ctx context.Context, route models.Route, bodies 
 		if attemptUseWARP {
 			resp, egress, err = g.doWARPAttempt(ctx, req, baseURL, route.ID, time.Duration(g.cfg.Performance.FirstEventTimeoutSeconds)*time.Second)
 		} else {
-			resp, err = doInferenceAttempt(g.inferenceClient(proxy, baseURL, route.ID), req, time.Duration(g.cfg.Performance.FirstEventTimeoutSeconds)*time.Second, g.attemptTimeout)
+			resp, err = g.doAttemptWithIdle(g.inferenceClient(proxy, baseURL, route.ID), req, time.Duration(g.cfg.Performance.FirstEventTimeoutSeconds)*time.Second)
 		}
 		attemptDuration := time.Since(attemptStarted)
 		lastResponse = replaceRetryResponse(lastResponse, resp)

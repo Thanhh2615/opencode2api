@@ -397,7 +397,7 @@ func (g *Gateway) handleInference(external wire.Protocol) http.HandlerFunc {
 		requestCtx, cancel := context.WithTimeout(r.Context(), time.Duration(g.cfg.Retry.TimeoutSeconds)*time.Second)
 		defer cancel()
 		var streamState *anonymousStreamState
-		if stream && external == wire.Chat && g.cfg.Retry.StreamResumeEnabled && !isDiagnosticRequest(r.Context()) {
+		if stream && !isDiagnosticRequest(r.Context()) {
 			requestCtx, streamState = withAnonymousStreamState(requestCtx)
 		}
 		resp, upstreamRoute, err := g.doUpstream(requestCtx, route, bodies, ids)
@@ -505,7 +505,7 @@ func (g *Gateway) handleInference(external wire.Protocol) http.HandlerFunc {
 					streamWriter = &deferredStreamWriter{ResponseWriter: w, flusher: flusher, status: resp.StatusCode}
 				}
 				var resumer wire.StreamResumer
-				if streamState != nil && upstreamRoute.Anonymous && upstreamRoute.Tier == config.TierZen && upstreamRoute.Protocol == wire.Chat {
+				if streamState != nil && g.cfg.Retry.StreamResumeEnabled && upstreamRoute.Anonymous && upstreamRoute.Tier == config.TierZen && upstreamRoute.Protocol == wire.Chat {
 					resumer = &gatewayStreamResumer{
 						g: g, requestCtx: requestCtx, clientCtx: r.Context(), streamState: streamState,
 						continuationTimeout: time.Duration(g.cfg.Retry.StreamResumeTimeout) * time.Second,
@@ -516,6 +516,10 @@ func (g *Gateway) handleInference(external wire.Protocol) http.HandlerFunc {
 			} else {
 				w.WriteHeader(resp.StatusCode)
 				usage, usageReported, err = wire.TranscodeStream(r.Context(), w, streamBody, upstreamRoute.Protocol, external, publicModel)
+			}
+			if err != nil && !wire.ClientCanceled(r.Context(), err) && streamState != nil && streamState.node != nil && !isDiagnosticRequest(r.Context()) {
+				g.anonymous.MarkFailure(streamState.node, nil, err)
+				streamState.node = nil
 			}
 			if meta != nil {
 				meta.Usage, meta.UsageReported = usage, usageReported

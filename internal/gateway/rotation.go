@@ -268,7 +268,7 @@ func (g *Gateway) rotationAttempt(parent context.Context, w http.ResponseWriter,
 		if proxy.pool {
 			req.Close = true
 		}
-		resp, err = doInferenceAttempt(&client, req, 0, g.attemptTimeout)
+		resp, err = g.doAttemptWithIdle(&client, req, 0)
 		if err != nil && ctx.Err() != nil && parent.Err() == nil && !isProxyFailure(err) {
 			err = errFirstEventTimeout
 		}

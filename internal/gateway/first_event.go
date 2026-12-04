@@ -24,6 +24,7 @@ import (
 var (
 	errFirstEventTimeout = fmt.Errorf("upstream first SSE event timed out: %w", context.DeadlineExceeded)
 	errAttemptTimeout    = fmt.Errorf("upstream attempt timed out: %w", context.DeadlineExceeded)
+	errStreamIdleTimeout = fmt.Errorf("upstream SSE stream idle timed out: %w", io.ErrUnexpectedEOF)
 )
 
 // attemptTrace records how far a single attempt got before it failed. The
@@ -197,6 +198,119 @@ type attemptBody struct {
 func (b *attemptBody) Close() error {
 	b.cancel(nil)
 	return b.body.Close()
+}
+
+type idleTimeoutReadCloser struct {
+	ctx       context.Context
+	body      io.ReadCloser
+	timeout   time.Duration
+	mu        sync.Mutex
+	timer     *time.Timer
+	gen       uint64
+	closed    bool
+	timedOut  atomic.Bool
+	closeOnce sync.Once
+}
+
+func wrapIdleReader(ctx context.Context, body io.ReadCloser, idleTimeout time.Duration) io.ReadCloser {
+	if body == nil || idleTimeout <= 0 {
+		return body
+	}
+	wrapper := &idleTimeoutReadCloser{
+		ctx:     ctx,
+		body:    body,
+		timeout: idleTimeout,
+	}
+	wrapper.armTimer()
+	return wrapper
+}
+
+func (r *idleTimeoutReadCloser) armTimer() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.closed {
+		return
+	}
+	if r.timer != nil {
+		r.timer.Stop()
+	}
+	r.gen++
+	myGen := r.gen
+	r.timer = time.AfterFunc(r.timeout, func() {
+		r.mu.Lock()
+		stale := r.closed || r.gen != myGen
+		r.mu.Unlock()
+		if stale {
+			return
+		}
+		if r.ctx == nil || r.ctx.Err() == nil {
+			r.timedOut.Store(true)
+		}
+		r.closeUnderlying()
+	})
+}
+
+func (r *idleTimeoutReadCloser) stopTimer() {
+	r.mu.Lock()
+	r.closed = true
+	if r.timer != nil {
+		r.timer.Stop()
+	}
+	r.mu.Unlock()
+}
+
+func (r *idleTimeoutReadCloser) closeUnderlying() {
+	r.closeOnce.Do(func() {
+		_ = r.body.Close()
+	})
+}
+
+func (r *idleTimeoutReadCloser) Read(p []byte) (int, error) {
+	if r.timedOut.Load() {
+		return 0, errStreamIdleTimeout
+	}
+	n, err := r.body.Read(p)
+	if n > 0 && !r.timedOut.Load() {
+		r.armTimer()
+	}
+	if err != nil {
+		r.stopTimer()
+		if r.timedOut.Load() && (r.ctx == nil || r.ctx.Err() == nil) {
+			return n, errStreamIdleTimeout
+		}
+	}
+	return n, err
+}
+
+func (r *idleTimeoutReadCloser) Close() error {
+	r.stopTimer()
+	var err error
+	r.closeOnce.Do(func() {
+		err = r.body.Close()
+	})
+	return err
+}
+
+func (g *Gateway) streamIdleTimeout() time.Duration {
+	if g == nil || g.cfg.Performance.StreamIdleTimeoutSeconds <= 0 {
+		return 0
+	}
+	return time.Duration(g.cfg.Performance.StreamIdleTimeoutSeconds) * time.Second
+}
+
+func (g *Gateway) doAttemptWithIdle(client *http.Client, req *http.Request, firstEventTimeout time.Duration) (*http.Response, error) {
+	return doInferenceAttemptWithIdle(client, req, firstEventTimeout, g.attemptTimeout, g.streamIdleTimeout())
+}
+
+func doInferenceAttemptWithIdle(client *http.Client, req *http.Request, firstEventTimeout, attemptTimeout, streamIdleTimeout time.Duration) (*http.Response, error) {
+	resp, err := doInferenceAttempt(client, req, firstEventTimeout, attemptTimeout)
+	if err != nil || resp == nil || streamIdleTimeout <= 0 {
+		return resp, err
+	}
+	if resp.StatusCode/100 == 2 && strings.Contains(strings.ToLower(resp.Header.Get("Content-Type")), "text/event-stream") {
+		resp.Body = wrapIdleReader(req.Context(), resp.Body, streamIdleTimeout)
+	}
+	return resp, nil
 }
 
 // doInferenceAttempt sends one upstream attempt through client under two
