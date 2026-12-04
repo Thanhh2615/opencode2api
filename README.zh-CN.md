@@ -8,10 +8,10 @@
 
 ## 快速开始
 
-从 [GitHub Releases](https://github.com/jasonxu114514/opencode2api/releases) 下载可执行文件，或使用 **Go 1.24 及以上版本**编译：
+从 [opencode2api 仓库](https://github.com/Thanhh2615/opencode2api) 获取源码并使用 **Go 1.24 及以上版本**编译：
 
 ```bash
-git clone https://github.com/jasonxu114514/opencode2api.git
+git clone https://github.com/Thanhh2615/opencode2api.git
 cd opencode2api
 cp config.example.json config.json
 go build -o opencode2api ./cmd/opencode2api
@@ -188,6 +188,7 @@ OAuth 另有规则：请求选择 OAuth 路由后，只使用该 Tier 已确认�
 | `retry.stream_resume_timeout` | `60` | 每个续传段的总秒数，含出口获取、请求与正文消费，范围 `1`–`86400`。 |
 | `performance.attempt_timeout_seconds` | `0` | 可选的较短单次尝试上限；零沿用请求超时。 |
 | `performance.first_event_timeout_seconds` | `0` | 可选的首事件等待上限；零关闭。 |
+| `performance.stream_idle_timeout_seconds` | `0` | 可选的流式空闲读超时（秒，`0`–`86400`）；零关闭。用于在半开/假死代理上尽早中止无数据推送的 SSE 连接，而非等待总请求超时。 |
 | `performance.connect_timeout_seconds` | `5` | 建立连接超时。 |
 | `performance.failure_cooldown_seconds` | `15` | 失败后的基础冷却时间。 |
 | `performance.max_anonymous_exits` | 有效值 `8` | 单次匿名请求的不同静态出口上限；零使用内置值。 |
@@ -196,6 +197,8 @@ OAuth 另有规则：请求选择 OAuth 路由后，只使用该 Tier 已确认�
 | `performance.max_idle_conns_per_host` | `256` | 每个 host/transport 的空闲连接上限。 |
 | `performance.max_conns_per_host` | `0` | 连接数上限；零表示不限。 |
 | `performance.idle_conn_timeout_seconds` | `120` | 空闲连接寿命。 |
+
+针对匿名通道的静态代理池，单次请求内的重试会优先选择不同主机 IP（`failedHosts`），避免在同一故障主机上的相邻端口重复碰壁；上游返回 HTTP `429` 时适用更长的节点冷却时间（`max(failure_cooldown_seconds * 4, 60s)`，上限 `5` 分钟）；非客户端取消的流式中断（包括 `stream_idle_timeout_seconds` 触发的中止）即使在关闭 `retry.stream_resume_enabled` 时也会冷却对应代理节点。同时，客户端传入的 Protobuf 枚举数字类型工具 Schema（`1`=`string` .. `6`=`object`，清除 `0`）会在转发上游前对嵌套的 `properties`、`items`、`$defs`/`definitions` 与 `anyOf`/`oneOf`/`allOf` 完成递归规范化。
 
 流式续传默认关闭，也不是上游原生断点恢复：它把已送出的部分回答和续写指令放入新的匿名请求。下游响应 ID 与公开模型别名保持不变，仅裁剪短小的精确文本重叠，无法保证措辞一致或完全去重。Token 用量按各段实际报告累加，含重复输入的 Prompt。Key 通道、跨协议、非流式、诊断、多 choice 和非文本流不续传；续传段的工具调用仍原样送出，且禁止进一步续传。每一段仍校验完整 SSE 帧并使用通用错误信息，避免泄露上游错误中的秘密。
 
@@ -245,7 +248,7 @@ OAuth 另有规则：请求选择 OAuth 路由后，只使用该 Tier 已确认�
 
 ## 管理与 OAuth
 
-WebUI 包含概览、诊断/Playground/日志、接入、API Key、模型与额度、轮转、配置、账号页面，提供简中、英语、越南语及意大利语。语言与主题选择保存在浏览器。完整操作与端点见[管理指南](docs/management.zh-CN.md)。
+重构后的管理 WebUI 采用 `Marine Slate + Signal Teal` 配色方案（支持浅色/深色/跟随系统主题），涵盖概览（含可滚动代理状态表与交互式分钟级 Token 趋势图）、诊断/Playground/实时日志、接入示例、API Key、OAuth 与套餐额度、模型轮转、配置中心（含 `stream_idle_timeout_seconds`）和账号安全页面。界面提供**英语与越南语（`EN | VI`）**双语切换，语言与主题偏好保存在本地浏览器。完整操作与端点见[管理指南](docs/management.zh-CN.md)。
 
 管理端使用管理员 Session Cookie、写操作 CSRF 和登录限流；修改管理员凭证会使 Session 失效。本地 API Key 不授予管理权限。`GET /api/config` 隐藏敏感值；再次验证密码后可显示手动 Key/代理值，但不会显示 OAuth Token。
 

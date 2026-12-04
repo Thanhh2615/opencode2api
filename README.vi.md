@@ -8,10 +8,10 @@ WebUI quản trị được nhúng trong tệp thực thi, không cần Node.js 
 
 ## Bắt đầu nhanh
 
-Tải file nhị phân từ [GitHub Releases](https://github.com/jasonxu114514/opencode2api/releases), hoặc build với **Go 1.24 trở lên**:
+Tải file nhị phân phát hành hoặc build trực tiếp từ [kho mã nguồn opencode2api](https://github.com/Thanhh2615/opencode2api) với **Go 1.24 trở lên**:
 
 ```bash
-git clone https://github.com/jasonxu114514/opencode2api.git
+git clone https://github.com/Thanhh2615/opencode2api.git
 cd opencode2api
 cp config.example.json config.json
 go build -o opencode2api ./cmd/opencode2api
@@ -175,6 +175,7 @@ OAuth có quy tắc riêng: yêu cầu đã chọn tier OAuth chỉ dùng tuyế
 | `retry.timeout_seconds` | `300` | Ngân sách toàn yêu cầu, kể cả đọc stream. |
 | `performance.attempt_timeout_seconds` | `0` | Giới hạn ngắn hơn cho từng lần thử; zero giữ timeout toàn yêu cầu. |
 | `performance.first_event_timeout_seconds` | `0` | Thời gian đợi sự kiện đầu, tùy chọn; zero tắt. |
+| `performance.stream_idle_timeout_seconds` | `0` | Timeout chờ giữa hai nhịp dữ liệu SSE khi đang stream (giây, `0`–`86400`); zero tắt. Ngắt sớm socket proxy treo nửa mở thay vì đợi hết timeout tổng. |
 | `performance.connect_timeout_seconds` | `5` | Timeout thiết lập kết nối. |
 | `performance.failure_cooldown_seconds` | `15` | Thời gian nghỉ cơ sở sau lỗi. |
 | `performance.max_anonymous_exits` | Hiệu lực `8` | Số lối ra tĩnh riêng biệt cho một yêu cầu ẩn danh; zero dùng giới hạn nội bộ. |
@@ -183,6 +184,8 @@ OAuth có quy tắc riêng: yêu cầu đã chọn tier OAuth chỉ dùng tuyế
 | `performance.max_idle_conns_per_host` | `256` | Kết nối nhàn rỗi theo host/transport. |
 | `performance.max_conns_per_host` | `0` | Giới hạn kết nối; zero là không giới hạn. |
 | `performance.idle_conn_timeout_seconds` | `120` | Tuổi thọ kết nối nhàn rỗi. |
+
+Với danh sách proxy tĩnh ở kênh ẩn danh, các lượt thử lại sẽ ưu tiên xoay sang host/IP khác (`failedHosts`) thay vì lặp lại các port liền kề trên cùng một host vừa lỗi; lỗi `429` áp dụng thời gian nghỉ mở rộng (`max(failure_cooldown_seconds * 4, 60s)`, tối đa `5` phút); và mọi lỗi đứt luồng giữa chừng không do client hủy (bao gồm timeout `stream_idle_timeout_seconds`) đều đưa nút proxy đó vào trạng thái cooldown ngay cả khi tắt `retry.stream_resume_enabled`. Ngoài ra, schema công cụ từ client dùng enum số nguyên Protobuf (`1`=`string` .. `6`=`object`, loại bỏ `0`) được chuẩn hóa đệ quy qua `properties`, `items`, `$defs`/`definitions` và `anyOf`/`oneOf`/`allOf` trước khi gửi lên upstream.
 
 `proxies` nhận `direct`, HTTP, HTTPS, SOCKS5 và SOCKS5H. `proxyfile` thêm một proxy trên mỗi dòng không trống, đường dẫn tương đối với thư mục cấu hình; loại trùng và dùng trực tiếp nếu danh sách cuối trống. Chú thích bắt đầu bằng `#`, `;`, `//` ở đầu dòng hoặc sau khoảng trắng. Tài khoản/mật khẩu trong URL proxy là bí mật.
 
@@ -220,7 +223,7 @@ Mặc định học khả dụng từ lưu lượng thật. Yêu cầu thử t�
 
 ## Quản trị và OAuth
 
-WebUI có tổng quan, chẩn đoán/Playground/log, hướng dẫn client, key API, mô hình/hạn mức, luân chuyển, cấu hình và tài khoản. Hỗ trợ tiếng Trung giản thể, Anh, Việt và Ý; lựa chọn ngôn ngữ/giao diện lưu trong trình duyệt. Chi tiết endpoint có trong [hướng dẫn quản trị](docs/management.vi.md).
+WebUI được thiết kế lại theo bảng màu `Marine Slate + Signal Teal` (chế độ Sáng/Tối/Theo hệ thống), gồm các trang tổng quan (bảng proxy cuộn cố định và biểu đồ token từng phút tương tác), chẩn đoán/Playground/nhật ký, hướng dẫn tích hợp, API Key, OAuth & hạn mức, luân chuyển mô hình, cấu hình (bao gồm `stream_idle_timeout_seconds`) và tài khoản. Giao diện hỗ trợ song ngữ **Anh – Việt (`EN | VI`)**, lưu tùy chọn ngôn ngữ/chủ đề trong trình duyệt. Chi tiết endpoint có trong [hướng dẫn quản trị](docs/management.vi.md).
 
 Quản trị dùng cookie phiên, token CSRF cho thao tác ghi và giới hạn đăng nhập. Đổi thông tin quản trị làm phiên mất hiệu lực. Key API cục bộ không cấp quyền quản trị. `GET /api/config` che bí mật; xác minh mật khẩu lại có thể hiện key thủ công/proxy nhưng không bao giờ trả token OAuth.
 

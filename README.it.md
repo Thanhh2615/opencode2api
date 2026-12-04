@@ -8,10 +8,10 @@ La WebUI di gestione è inclusa nell'eseguibile: per eseguirlo non servono Node.
 
 ## Avvio rapido
 
-Scarica un binario da [GitHub Releases](https://github.com/jasonxu114514/opencode2api/releases) oppure compila con **Go 1.24 o superiore**:
+Scarica un binario rilasciato oppure compila dal [repository opencode2api](https://github.com/Thanhh2615/opencode2api) con **Go 1.24 o superiore**:
 
 ```bash
-git clone https://github.com/jasonxu114514/opencode2api.git
+git clone https://github.com/Thanhh2615/opencode2api.git
 cd opencode2api
 cp config.example.json config.json
 go build -o opencode2api ./cmd/opencode2api
@@ -175,6 +175,7 @@ OAuth ha regole separate: una richiesta che seleziona un tier OAuth usa soltanto
 | `retry.timeout_seconds` | `300` | Budget totale dell'inferenza, incluso il consumo dello stream. |
 | `performance.attempt_timeout_seconds` | `0` | Limite facoltativo più breve per tentativo; zero mantiene il timeout totale. |
 | `performance.first_event_timeout_seconds` | `0` | Attesa facoltativa del primo evento; zero la disabilita. |
+| `performance.stream_idle_timeout_seconds` | `0` | Timeout opzionale di inattività in lettura SSE durante lo stream (secondi, `0`–`86400`); zero disabilita. Chiude in anticipo i socket proxy bloccati invece di attendere l'intero timeout della richiesta. |
 | `performance.connect_timeout_seconds` | `5` | Timeout di connessione. |
 | `performance.failure_cooldown_seconds` | `15` | Pausa di base dopo un errore. |
 | `performance.max_anonymous_exits` | `8` effettivo | Uscite statiche distinte per richiesta anonima; zero usa il limite interno. |
@@ -183,6 +184,8 @@ OAuth ha regole separate: una richiesta che seleziona un tier OAuth usa soltanto
 | `performance.max_idle_conns_per_host` | `256` | Connessioni inattive per host/transport. |
 | `performance.max_conns_per_host` | `0` | Limite connessioni; zero significa illimitato. |
 | `performance.idle_conn_timeout_seconds` | `120` | Durata delle connessioni inattive. |
+
+Per i pool di proxy statici sul traffico anonimo, i tentativi successivi nella stessa richiesta privilegiano host IP distinti (`failedHosts`) invece di riprovare porte adiacenti sullo stesso host appena fallito; le risposte HTTP `429` applicano un cooldown esteso al nodo (`max(failure_cooldown_seconds * 4, 60s)`, fino a `5` minuti); e gli errori a metà stream non annullati dal client (inclusi i timeout di `stream_idle_timeout_seconds`) mettono comunque in cooldown il nodo proxy attivo anche con `retry.stream_resume_enabled` disattivato. Inoltre, gli schemi dei tool client che codificano `type` come interi Protobuf (`1`=`string` .. `6`=`object`, rimuovendo `0`) vengono normalizzati ricorsivamente tra `properties`, `items`, `$defs`/`definitions` e `anyOf`/`oneOf`/`allOf` prima dell'inoltro all'upstream.
 
 `proxies` accetta `direct`, HTTP, HTTPS, SOCKS5 e SOCKS5H. `proxyfile` aggiunge un proxy per riga non vuota, con percorso relativo alla configurazione; i duplicati sono eliminati e un elenco risolto vuoto equivale ad accesso diretto. I commenti iniziano con `#`, `;` o `//` a inizio riga o dopo spazi. Le credenziali nei relativi URL sono segrete.
 
@@ -220,7 +223,7 @@ La disponibilità viene appresa dal traffico reale per impostazione predefinita.
 
 ## Gestione e OAuth
 
-La WebUI comprende panoramica, diagnostica/Playground/log, accesso client, chiavi API, modelli/quota, rotazione, configurazione e account. Supporta cinese semplificato, inglese, vietnamita e italiano; lingua e tema sono conservati nel browser. La [guida di gestione](docs/management.it.md) contiene i dettagli degli endpoint.
+La WebUI ridisegnata con palette `Marine Slate + Signal Teal` (temi Chiaro/Scuro/Sistema) include panoramica (tabella proxy scorrevole e grafico interattivo dei token al minuto), diagnostica/Playground/log, guida integrazione, chiavi API, OAuth e quote, rotazione modelli, configurazione (incluso `stream_idle_timeout_seconds`) e impostazioni account. L'interfaccia supporta il cambio rapido bilingue **Inglese e Vietnamita (`EN | VI`)**, salvando lingua e tema nel browser. La [guida di gestione](docs/management.it.md) contiene i dettagli degli endpoint.
 
 La gestione usa cookie di sessione amministratore, token CSRF per le scritture e limiti al login. Modificare le credenziali amministrative invalida le sessioni. Le chiavi API locali non concedono accesso amministrativo. `GET /api/config` maschera i segreti; la visualizzazione con verifica della password può mostrare chiavi manuali/proxy, ma mai token OAuth.
 

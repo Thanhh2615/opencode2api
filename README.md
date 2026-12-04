@@ -8,10 +8,10 @@ The executable embeds the management WebUI. Running it requires neither Node.js 
 
 ## Quick start
 
-Download a binary from [GitHub Releases](https://github.com/jasonxu114514/opencode2api/releases), or build with **Go 1.24 or newer**:
+Download a release binary (or build from the [opencode2api repository](https://github.com/Thanhh2615/opencode2api) using **Go 1.24 or newer**):
 
 ```bash
-git clone https://github.com/jasonxu114514/opencode2api.git
+git clone https://github.com/Thanhh2615/opencode2api.git
 cd opencode2api
 cp config.example.json config.json
 go build -o opencode2api ./cmd/opencode2api
@@ -188,6 +188,7 @@ OAuth routes follow separate rules: the selected OAuth tier owns the request, us
 | `retry.stream_resume_timeout` | `60` | Total seconds per continuation segment, including acquisition, request, and body consumption; from `1` to `86400`. |
 | `performance.attempt_timeout_seconds` | `0` | Optional shorter attempt bound; zero leaves the request timeout. |
 | `performance.first_event_timeout_seconds` | `0` | Optional first-event wait; zero disables it. |
+| `performance.stream_idle_timeout_seconds` | `0` | Optional mid-stream SSE idle read timeout (seconds, `0`–`86400`); zero disables it. Cancels stalled sockets instead of hanging until the full request deadline. |
 | `performance.connect_timeout_seconds` | `5` | Connection establishment timeout. |
 | `performance.failure_cooldown_seconds` | `15` | Base cooldown after failures. |
 | `performance.max_anonymous_exits` | `8` effective | Maximum distinct static anonymous exits; zero selects this built-in limit. |
@@ -196,6 +197,8 @@ OAuth routes follow separate rules: the selected OAuth tier owns the request, us
 | `performance.max_idle_conns_per_host` | `256` | Idle connections per host/transport. |
 | `performance.max_conns_per_host` | `0` | Connection cap; zero means unlimited. |
 | `performance.idle_conn_timeout_seconds` | `120` | Idle connection lifetime. |
+
+For static proxy pools on anonymous traffic, retry legs prioritize distinct proxy hosts (`failedHosts`) before retrying another port on a host that already failed in the same request, HTTP `429` responses apply an extended node cooldown (`max(failure_cooldown_seconds * 4, 60s)`, capped up to `5` minutes), and non-canceled mid-stream failures (including `stream_idle_timeout_seconds` aborts) always cool down the active proxy node even when `retry.stream_resume_enabled` is disabled. Incoming client tool schemas that encode JSON Schema `type` as Protobuf enum integers (`1`=`string` .. `6`=`object`, removing `0`) are recursively normalized across nested `properties`, `items`, `$defs`/`definitions`, and `anyOf`/`oneOf`/`allOf` before upstream dispatch.
 
 Stream continuation is off by default and is not a resumable upstream protocol: it sends a new anonymous request containing the delivered partial answer and a continuation instruction. It preserves downstream response IDs and public model aliases, trims only a small exact text overlap, and cannot guarantee identical wording or perfect deduplication. Reported token usage is summed across all segments, including repeated prompt input. Keyed, cross-protocol, non-streaming, diagnostic, multi-choice, and non-text streams are not continued; resumed tool calls are delivered unchanged and disable further continuation. Validated SSE framing and generic error redaction remain active for every segment.
 
@@ -247,7 +250,7 @@ Availability is learned from real traffic by default. Synthetic checks run only 
 
 ## Management and OAuth
 
-The WebUI has overview, diagnostics/Playground/logs, client access, API keys, models/quota, rotation, configuration, and account pages. It supports Simplified Chinese, English, Vietnamese, and Italian; language/theme choices are stored in the browser. See the [management guide](docs/management.md) for endpoint details.
+The redesigned WebUI (`Marine Slate + Signal Teal`, Light/Dark/System themes) covers overview (with bounded scrollable proxy status and interactive per-minute token trends), diagnostics/Playground/logs, client integration, API keys, OAuth & quotas, rotation, configuration (including `stream_idle_timeout_seconds`), and account settings. It supports bilingual **English and Vietnamese (`EN | VI`)** switching, storing language and theme preferences locally in the browser. See the [management guide](docs/management.md) for endpoint details.
 
 Management authentication uses an administrator session cookie, CSRF tokens for writes, and login throttling. Changing the administrator credentials invalidates sessions. Local API keys do not grant management access. `GET /api/config` masks secrets; password-confirmed reveal can expose manual keys/proxy values, but never OAuth tokens.
 
