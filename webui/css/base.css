@@ -145,9 +145,9 @@ pre {
 }
 
 .brand-name {
-  font-size: var(--fs-base);
+  font-size: 14px;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
   line-height: 1;
 }
 
@@ -363,9 +363,9 @@ pre {
   align-items: center;
   gap: 6px;
   height: 28px;
-  padding: 0 8px;
+  padding: 0 10px;
   border: 1px solid var(--border-1);
-  border-radius: var(--r-sm);
+  border-radius: 999px;
   background: var(--surface);
   color: var(--text-2);
   font-family: var(--font-mono);

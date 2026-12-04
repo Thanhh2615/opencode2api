@@ -3,7 +3,7 @@
   padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--warn);
   border-left: 3px solid var(--warn);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-md);
   background: var(--warn-bg);
   color: var(--warn);
   font-size: var(--fs-xs);
@@ -22,23 +22,27 @@
 
 .proxy-row-actions {
   flex-wrap: nowrap;
+  gap: 6px;
   margin: 0;
 }
 
 .proxy-search {
   max-width: 420px;
+  margin: var(--sp-1) 0;
 }
 
 .proxy-table-wrap {
-  flex: 1;
-  min-height: 0;
+  flex: 0 1 auto;
+  min-height: 150px;
+  max-height: 215px;
   overflow: auto;
-  margin-block: var(--sp-2);
+  margin-block: var(--sp-1);
 }
 
 .proxy-table {
-  min-width: 780px;
-  table-layout: fixed;
+  width: 100%;
+  min-width: 0;
+  table-layout: auto;
 }
 
 .proxy-table thead th {
@@ -47,35 +51,13 @@
   z-index: 1;
 }
 
-.proxy-table th:first-child {
-  width: 72px;
-}
-
-.proxy-table th:nth-child(2) {
-  width: 25%;
-}
-
-.proxy-table th:nth-child(3) {
-  width: 29%;
-}
-
-.proxy-table th:nth-child(4) {
-  width: 17%;
-}
-
-.proxy-table th:nth-child(5) {
-  width: 84px;
-}
-
-.proxy-table th:last-child {
-  width: 132px;
-}
-
 .proxy-table td {
   vertical-align: middle;
+  white-space: nowrap;
 }
 
 .proxy-address {
+  max-width: 240px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -318,29 +300,34 @@
   padding-right: 4px;
 }
 
-/* Integration 2-column workbench: config+notes left rail | side-by-side HTTP & SDK code panes */
+/* Integration workbench: compact config+notes strip above balanced 50/50 HTTP & SDK panes */
 .access-workbench {
   flex: 1;
   min-height: 0;
-  display: grid;
-  grid-template-columns: 320px minmax(0, 1fr);
-  gap: var(--sp-3);
-  align-items: stretch;
-}
-
-.access-sidebar {
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
-  min-height: 0;
-  overflow-y: auto;
+}
+
+.access-sidebar {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: var(--sp-3);
+  flex: 0 0 auto;
+  overflow: visible;
+  align-items: stretch;
 }
 
 .access-sidebar > .section {
   flex: 0 0 auto;
 }
 
+.access-sidebar .form-grid .field {
+  margin: 0;
+}
+
 .access-code-grid {
+  flex: 1;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--sp-3);
@@ -365,39 +352,63 @@
   flex-shrink: 0;
 }
 
-/* API Keys master-detail split: create key left rail | full-height keys table right */
+#page-access .code-card pre {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+/* API Keys workbench: inline creation bar above full-width access keys ledger */
 .keys-workbench {
   flex: 1;
   min-height: 0;
-  display: grid;
-  grid-template-columns: 350px minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: var(--sp-3);
-  align-items: stretch;
 }
 
 .keys-aside {
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
-  min-height: 0;
-  overflow-y: auto;
+  flex: 0 0 auto;
+  overflow: visible;
 }
 
 .keys-aside > .section {
   flex: 0 0 auto;
 }
 
+#api-key-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto;
+  gap: var(--sp-3);
+  align-items: end;
+}
+
+#api-key-form .field,
+#api-key-form .actions {
+  margin: 0;
+}
+
+#api-key-create {
+  width: auto;
+  height: 36px;
+  margin: 0;
+  padding-inline: 18px;
+}
+
 .keys-workbench > .section {
+  flex: 1;
   min-height: 0;
   overflow: hidden;
 }
 
-/* Rotation 2-column workbench: groups & config left | attempts ledger right */
+/* Rotation 2-column workbench: non-shrinking groups & timeout left | attempts ledger right */
 .rotation-workbench {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 1.05fr 0.95fr;
+  grid-template-columns: 1.08fr 0.92fr;
   gap: var(--sp-3);
   align-items: stretch;
 }
@@ -411,8 +422,11 @@
   padding-right: 4px;
 }
 
+.rotation-left > *,
+.rotation-left .stack,
 .rotation-left .section {
   flex: 0 0 auto;
+  overflow: visible;
 }
 
 .rotation-workbench > .section {
@@ -420,26 +434,120 @@
   overflow: hidden;
 }
 
-/* Form-dense configuration, quotas, and account pages scroll cleanly without crushing sections */
-#page-config,
+/* Config panel scrolls safely above static action bar; Quotas & Account fit balanced */
+#page-config {
+  overflow: hidden;
+}
+
+#config-form {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  overflow: hidden;
+}
+
+#config-form > [data-panel]:not(.hidden) {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+#config-form > [data-panel="proxies"]:not(.hidden) {
+  display: grid;
+  grid-template-columns: 1.72fr 1fr;
+  gap: var(--sp-3);
+  align-items: start;
+}
+
+#config-form > [data-panel="proxies"]:not(.hidden) .form-grid {
+  align-items: start;
+}
+
+#config-form > [data-panel="proxies"]:not(.hidden) .field {
+  margin: var(--sp-2) 0;
+}
+
+#page-config #proxies-new {
+  min-height: 48px;
+  height: 48px;
+}
+
+#config-form > [data-panel]:not(.hidden) .section {
+  flex: 0 0 auto;
+}
+
 #page-model-quotas,
 #page-account {
   overflow-y: auto;
   padding-right: 4px;
 }
 
-#page-config > .stack,
-#page-config > [data-panel]:not(.hidden),
 #page-model-quotas > [data-panel]:not(.hidden),
 #page-account > .stack {
   overflow: visible;
   flex: 0 0 auto;
 }
 
-#page-config .section,
 #page-model-quotas .section,
 #page-account .section {
   flex: 0 0 auto;
+}
+
+#page-model-quotas [data-panel="quota"] {
+  gap: var(--sp-2);
+}
+
+#page-model-quotas [data-panel="quota"] .section {
+  padding: 8px var(--sp-4);
+}
+
+#page-model-quotas [data-panel="quota"] .section-head {
+  margin-bottom: 6px;
+  padding-bottom: 5px;
+}
+
+#page-model-quotas [data-panel="quota"] .config-warning,
+#page-model-quotas [data-panel="quota"] .quota-status {
+  margin: 4px 0 6px;
+  padding: 5px 10px;
+}
+
+#page-model-quotas [data-panel="quota"] .key-actions {
+  margin: 4px 0;
+}
+
+#page-model-quotas .oauth-split > .section {
+  justify-content: space-between;
+}
+
+#page-model-quotas .quota-account-field {
+  margin: 0 0 6px;
+  display: grid;
+  grid-template-columns: 72px minmax(0, 380px);
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+#page-model-quotas [data-panel="quota"] .table th,
+#page-model-quotas [data-panel="quota"] .table td {
+  padding: 5px 10px;
+}
+
+#page-model-quotas [data-panel="quota"] .table-wrap {
+  max-height: 176px;
+}
+
+#page-config textarea {
+  min-height: 62px;
+}
+
+#page-config #c-protocols,
+#page-config #c-model-aliases,
+#page-config #c-reasoning-by-model {
+  min-height: 92px;
 }
 
 .play-editor-field {
@@ -449,9 +557,58 @@
   flex-direction: column;
 }
 
+.play-layout .form-grid {
+  align-items: start;
+}
+
 .play-layout .json-editor {
   flex: 1;
   min-height: 112px;
+}
+
+#play-facts:empty {
+  display: none;
+}
+
+#play-facts:not(:empty) {
+  margin-bottom: var(--sp-2);
+  flex-shrink: 0;
+}
+
+.play-output-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.play-output-card pre {
+  flex: 1;
+  min-height: 140px;
+  overflow: auto;
+}
+
+#metadata-facts {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.reasoning-top {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: var(--sp-1) var(--sp-4);
+  align-items: start;
+}
+
+.check-trio {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-2) var(--sp-4);
+  margin-top: var(--sp-2);
+}
+
+.check-trio .field {
+  margin: 0;
 }
 
 .split {
@@ -494,7 +651,7 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0;
   border: 1px solid var(--border-2);
-  border-radius: var(--r-md);
+  border-radius: var(--r-lg);
   background: var(--surface);
   flex-shrink: 0;
   overflow: hidden;
@@ -570,7 +727,7 @@
   align-content: start;
   padding: var(--sp-3);
   border: 1px solid var(--border-1);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-md);
   background: var(--surface-2);
 }
 
@@ -610,7 +767,7 @@
 .trend-bar {
   flex: 1;
   min-width: 3px;
-  border-radius: 1px 1px 0 0;
+  border-radius: 3px 3px 0 0;
   background: var(--chart-bar);
   cursor: crosshair;
   transition: background-color var(--dur-fast) var(--ease);
@@ -659,14 +816,14 @@
 
 .tier-track {
   height: 6px;
-  border-radius: var(--r-sm);
+  border-radius: 999px;
   background: var(--bg-subtle);
   overflow: hidden;
 }
 
 .tier-fill {
   height: 100%;
-  border-radius: var(--r-sm);
+  border-radius: 999px;
   background: var(--accent);
 }
 
@@ -686,9 +843,9 @@
 .quota-card {
   display: grid;
   gap: var(--sp-1);
-  padding: var(--sp-3) var(--sp-4);
+  padding: 10px var(--sp-3);
   border: 1px solid var(--border-1);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-md);
   background: var(--surface-2);
 }
 
@@ -718,11 +875,11 @@
 }
 
 .quota-status {
-  margin: var(--sp-2) 0 var(--sp-3);
-  padding: var(--sp-2) var(--sp-3);
+  margin: 0 0 var(--sp-2);
+  padding: 6px var(--sp-3);
   border: 1px solid var(--border-1);
   border-left: 3px solid var(--accent);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-md);
   background: var(--surface-2);
   font-size: var(--fs-xs);
   color: var(--text-2);
@@ -743,7 +900,7 @@
   min-height: 0;
   overflow: auto;
   border: 1px solid var(--border-1);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-md);
   background: var(--surface-2);
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
@@ -794,7 +951,7 @@
   margin: var(--sp-2) 0;
   padding: var(--sp-3);
   border: 1px solid var(--border-1);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-md);
   background: var(--surface-2);
   font-size: var(--fs-xs);
   white-space: pre-wrap;
@@ -806,25 +963,53 @@
   border-left: 3px solid var(--ok);
 }
 
+.account-workbench {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3);
+  align-items: start;
+}
+
 #account-form {
-  max-width: 560px;
+  max-width: none;
 }
 
 .head-search {
+  width: 220px;
   max-width: 240px;
+  height: 32px;
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: var(--fs-sm);
   margin-left: auto;
 }
 
+.rotation-meta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-2);
+}
+
 .rotation-group .field {
-  max-width: 340px;
+  max-width: none;
+  margin: 0;
 }
 
 .rotation-current {
-  margin-top: var(--sp-1);
-  margin-bottom: var(--sp-2);
-  font-size: var(--fs-sm);
+  margin: 0;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  font-size: var(--fs-xs);
   font-weight: 500;
   color: var(--accent-text);
+  white-space: nowrap;
 }
 
 .rotation-actions {
@@ -849,13 +1034,28 @@
 
 #rotation-attempts td {
   max-width: 260px;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+
+#rotation-attempts td:nth-child(2),
+#rotation-attempts td:nth-child(3),
+#rotation-attempts td:nth-child(5),
+#rotation-attempts td:nth-child(6) {
+  white-space: nowrap;
 }
 
 @media (max-width: 1180px) {
   .breakdown-grid,
   .guide {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #config-form > [data-panel="proxies"]:not(.hidden) {
+    grid-template-columns: 1fr;
+  }
+
+  #metadata-facts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -888,16 +1088,39 @@
     overflow: visible;
   }
 
+  #page-config,
+  #config-form {
+    overflow: visible;
+  }
+
+  #config-form > [data-panel]:not(.hidden) {
+    overflow: visible;
+    padding-right: 0;
+  }
+
   .split,
   .split-ops,
   .split-chart,
   .sdk-grid,
   .play-layout,
-  .access-workbench,
+  .access-sidebar,
   .access-code-grid,
-  .keys-workbench,
+  #api-key-form,
+  .account-workbench,
+  .reasoning-top,
+  .check-trio,
+  .rotation-meta,
   .rotation-workbench {
     grid-template-columns: 1fr;
+  }
+
+  #api-key-create {
+    width: 100%;
+  }
+
+  #page-model-quotas .quota-account-field {
+    grid-template-columns: 1fr;
+    gap: 6px;
   }
 
   .metrics {
@@ -929,6 +1152,10 @@
   .quota-grid,
   .facts {
     grid-template-columns: 1fr;
+  }
+
+  #metadata-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .metric {

@@ -7,7 +7,7 @@
     <title data-i18n="doc.title">opencode2api · Gateway Console</title>
     <link
       rel="icon"
-      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230d1117'/><path d='M6 21h5.5l2.8-3.8M17.7 12.8L20.5 9H26m-3.2-2.8L26 9l-3.2 2.8' fill='none' stroke='%23e6edf3' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/><path d='M6 11h5.5l9 10H26m-3.2-2.8L26 21l-3.2 2.8' fill='none' stroke='%234f8ff7' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230d1117'/><path d='M6 21h5.5l2.8-3.8M17.7 12.8L20.5 9H26m-3.2-2.8L26 9l-3.2 2.8' fill='none' stroke='%23e6edf3' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/><path d='M6 11h5.5l9 10H26m-3.2-2.8L26 21l-3.2 2.8' fill='none' stroke='%234f8ff7' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/></svg>"
     />
     <link rel="stylesheet" href="/css/tokens.css" />
     <link rel="stylesheet" href="/css/base.css" />
@@ -511,7 +511,7 @@
                     </div>
                   </div>
                   <div id="play-facts" class="facts"></div>
-                  <div class="code-card">
+                  <div class="code-card play-output-card">
                     <div class="code-head">
                       <span data-i18n="playground.output">Raw upstream payload</span>
                       <button id="play-copy" type="button" class="btn btn-sm btn-ghost" data-i18n="common.copy">Copy</button>
@@ -610,7 +610,7 @@
                 </select>
                 <input id="log-component" placeholder="Module" aria-label="Module" data-i18n-attr="placeholder:logs.component,aria-label:logs.component" />
                 <input id="log-search" placeholder="Search events, Request ID, model" aria-label="Search events, Request ID, model" data-i18n-attr="placeholder:logs.search,aria-label:logs.search" />
-                <button id="log-pause" type="button" class="btn btn-sm btn-ghost" data-i18n="logs.pause">Pause</button>
+                <button id="log-pause" type="button" class="btn" data-i18n="logs.pause">Pause</button>
               </div>
               <div id="log-list" class="logs"></div>
             </div>
@@ -667,13 +667,15 @@
                       <p class="section-caption" data-i18n="access.base.caption">Generated snippets use placeholder keys and never expose real secrets.</p>
                     </div>
                   </div>
-                  <div class="field">
-                    <label for="access-base-value" data-i18n="access.base.label">Derived API base</label>
-                    <input id="access-base-value" readonly />
-                  </div>
-                  <div class="field">
-                    <label for="access-model" data-i18n="access.model.label">Sample model ID</label>
-                    <input id="access-model" value="YOUR_MODEL" />
+                  <div class="form-grid">
+                    <div class="field">
+                      <label for="access-base-value" data-i18n="access.base.label">Derived API base</label>
+                      <input id="access-base-value" readonly />
+                    </div>
+                    <div class="field">
+                      <label for="access-model" data-i18n="access.model.label">Sample model ID</label>
+                      <input id="access-model" value="YOUR_MODEL" />
+                    </div>
                   </div>
                 </section>
 
@@ -801,7 +803,7 @@
             </div>
 
             <div data-panel="quota" class="stack" role="tabpanel">
-              <div class="split">
+              <div class="split oauth-split">
                 <section class="section">
                   <div class="section-head">
                     <div>
@@ -858,7 +860,7 @@
                   </div>
                   <button id="quota-refresh" type="button" class="btn btn-sm" data-i18n="quotas.refresh">Refresh quota</button>
                 </div>
-                <div class="field">
+                <div class="field quota-account-field">
                   <label for="quota-account">Go Key</label>
                   <select id="quota-account"></select>
                 </div>
@@ -1203,7 +1205,7 @@
                       <p class="section-caption" data-i18n="config.upstream.caption">Explicit protocol overrides take precedence over model-name inference.</p>
                     </div>
                   </div>
-                  <div class="form-grid">
+                  <div class="form-grid-3">
                     <div class="field">
                       <label for="c-prefer" data-i18n="config.server.prefer">Preferred Tier for keyed requests</label>
                       <select id="c-prefer">
@@ -1231,7 +1233,9 @@
                       <label for="c-refresh" data-i18n="config.upstream.refresh">Model refresh interval (seconds)</label>
                       <input id="c-refresh" type="number" />
                     </div>
-                    <div class="field full">
+                  </div>
+                  <div class="form-grid-3">
+                    <div class="field">
                       <label class="check">
                         <input id="c-stream-resume" type="checkbox" />
                         <span data-i18n="config.upstream.streamResume">Continue interrupted anonymous Chat text streams</span>
@@ -1248,6 +1252,8 @@
                       <label for="c-stream-resume-timeout" data-i18n="config.upstream.streamResumeTimeout">Timeout per continuation segment (seconds)</label>
                       <input id="c-stream-resume-timeout" type="number" min="1" max="86400" />
                     </div>
+                  </div>
+                  <div class="form-grid">
                     <div class="field">
                       <label for="c-protocols" data-i18n="config.upstream.protocols">Model protocol overrides (JSON)</label>
                       <textarea id="c-protocols" spellcheck="false">{}</textarea>
@@ -1256,19 +1262,21 @@
                       <label for="c-model-aliases" data-i18n="config.upstream.aliases">Public model aliases (JSON: public name -&gt; upstream ID)</label>
                       <textarea id="c-model-aliases" spellcheck="false">{}</textarea>
                     </div>
-                    <div class="field full">
+                  </div>
+                  <div class="check-trio">
+                    <div class="field">
                       <label class="check">
                         <input id="c-strip-free-suffix" type="checkbox" />
                         <span data-i18n="config.upstream.stripFreeSuffix">Publish *-free models without the -free suffix</span>
                       </label>
                     </div>
-                    <div class="field full">
+                    <div class="field">
                       <label class="check">
                         <input id="c-free-only" type="checkbox" />
                         <span data-i18n="config.upstream.freeOnly">Expose only free models (ignore paid catalog entries)</span>
                       </label>
                     </div>
-                    <div class="field full">
+                    <div class="field">
                       <label class="check">
                         <input id="c-active-probes" type="checkbox" />
                         <span data-i18n="config.upstream.activeProbes">Enable active background probes for free models (disabled by default)</span>
@@ -1288,7 +1296,7 @@
                       </p>
                     </div>
                   </div>
-                  <div class="form-grid">
+                  <div class="reasoning-top">
                     <div class="field">
                       <label for="c-reasoning-effort" data-i18n="config.reasoning.default">Default effort</label>
                       <select id="c-reasoning-effort">
@@ -1303,7 +1311,7 @@
                         <option value="none" data-i18n="config.reasoning.none">Off</option>
                       </select>
                     </div>
-                    <div class="field full">
+                    <div class="field">
                       <label for="c-reasoning-by-model" data-i18n="config.reasoning.byModel">Per-model overrides (JSON)</label>
                       <textarea id="c-reasoning-by-model" spellcheck="false" placeholder='{"model-id":"high"}'></textarea>
                       <p class="section-caption" data-i18n="config.reasoning.byModelNote">
@@ -1402,36 +1410,48 @@
               </div>
 
               <div class="sticky-actions">
-                <button id="reload-config" type="button" class="btn btn-sm btn-ghost" data-i18n="config.reload">Reload from disk</button>
+                <button id="reload-config" type="button" class="btn btn-sm" data-i18n="config.reload">Reload from disk</button>
                 <button class="btn btn-sm btn-primary" data-i18n="config.save">Validate, save &amp; apply</button>
               </div>
             </form>
           </section>
 
           <section id="page-account" class="page hidden">
-            <form id="account-form" class="section">
-              <div class="section-head">
-                <div>
-                  <h2 class="section-title" data-i18n="account.title">Admin credentials</h2>
-                  <p class="section-caption" data-i18n="account.caption">All active management sessions are revoked upon saving.</p>
+            <div class="account-workbench">
+              <form id="account-form" class="section">
+                <div class="section-head">
+                  <div>
+                    <h2 class="section-title" data-i18n="account.title">Admin credentials</h2>
+                    <p class="section-caption" data-i18n="account.caption">All active management sessions are revoked upon saving.</p>
+                  </div>
                 </div>
-              </div>
-              <div class="field">
-                <label for="a-user" data-i18n="account.user">New username (leave blank to keep current)</label>
-                <input id="a-user" autocomplete="username" />
-              </div>
-              <div class="field">
-                <label for="a-current" data-i18n="account.current">Current password</label>
-                <input id="a-current" type="password" autocomplete="current-password" required />
-              </div>
-              <div class="field">
-                <label for="a-new" data-i18n="account.new">New password (blank to keep current, min 10 chars)</label>
-                <input id="a-new" type="password" autocomplete="new-password" />
-              </div>
-              <div class="actions">
-                <button class="btn btn-sm btn-primary" data-i18n="account.submit">Update credentials &amp; sign out</button>
-              </div>
-            </form>
+                <div class="field">
+                  <label for="a-user" data-i18n="account.user">New username (leave blank to keep current)</label>
+                  <input id="a-user" autocomplete="username" />
+                </div>
+                <div class="field">
+                  <label for="a-current" data-i18n="account.current">Current password</label>
+                  <input id="a-current" type="password" autocomplete="current-password" required />
+                </div>
+                <div class="field">
+                  <label for="a-new" data-i18n="account.new">New password (blank to keep current, min 10 chars)</label>
+                  <input id="a-new" type="password" autocomplete="new-password" />
+                </div>
+                <div class="actions">
+                  <button class="btn btn-sm btn-primary" data-i18n="account.submit">Update credentials &amp; sign out</button>
+                </div>
+              </form>
+
+              <section class="section">
+                <div class="section-head">
+                  <div>
+                    <h2 class="section-title" data-i18n="account.security.title">Session &amp; security policy</h2>
+                    <p class="section-caption" data-i18n="account.security.caption">Live WebUI listener, cookie boundary, and session timeout settings.</p>
+                  </div>
+                </div>
+                <div id="account-session-facts" class="facts"></div>
+              </section>
+            </div>
           </section>
         </main>
       </div>

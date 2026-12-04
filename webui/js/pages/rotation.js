@@ -163,18 +163,20 @@ function renderGroup(group) {
     recent.append(el("p", { text: t("尚无切换记录", "rotation.noSwitches") }));
   return el("section", { class: "section rotation-group" }, [
     el("h2", { class: "section-title", text: group.id === "sota" ? "SOTA" : t("甜点", "rotation.sweet") }),
-    el("div", { class: "field" }, [
-      el("label", { for: `rotation-alias-${group.id}`, text: t("调用别名", "rotation.aliasLabel") }),
-      aliasInput,
+    el("div", { class: "rotation-meta" }, [
+      el("div", { class: "field" }, [
+        el("label", { for: `rotation-alias-${group.id}`, text: t("调用别名", "rotation.aliasLabel") }),
+        aliasInput,
+      ]),
+      el("p", {
+        class: "rotation-current",
+        text: t(
+          `当前模型：${group.current || t("等待可用模型", "rotation.waitingModel")}`,
+          "rotation.current",
+          group.current || t("等待可用模型", "rotation.waitingModel"),
+        ),
+      }),
     ]),
-    el("p", {
-      class: "rotation-current",
-      text: t(
-        `当前模型：${group.current || t("等待可用模型", "rotation.waitingModel")}`,
-        "rotation.current",
-        group.current || t("等待可用模型", "rotation.waitingModel"),
-      ),
-    }),
     el("div", { class: "table-wrap" }, [table]),
     recent,
   ]);
