@@ -481,9 +481,9 @@ const DICTIONARY = {
     "account.security.ttl": "Session lifetime",
     "account.security.ttlValue": "{0} minutes",
     "account.security.cookie": "Cookie boundary",
-    "account.security.cookieValue": "HttpOnly + CSRF double-submit",
+    "account.security.cookieValue": "HttpOnly + CSRF token",
     "account.security.revocation": "Session revocation",
-    "account.security.revocationValue": "All sessions expire on save",
+    "account.security.revocationValue": "All sessions revoked on save",
 
     "modal.eyebrow": "Sensitive value",
     "modal.title": "Sensitive configuration",
